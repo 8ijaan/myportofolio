@@ -2,6 +2,7 @@ import uuid
 
 from django.contrib.auth.models import User
 from django.db import models
+from django.utils import timezone
 
 
 class Experience(models.Model):
@@ -26,7 +27,7 @@ class Experience(models.Model):
         User, related_name="starred_experiences", blank=True
     )
     experience_image_url = models.URLField(blank=True, null=True)
-    started_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(default=timezone.now)
     ended_at = models.DateTimeField(blank=True, null=True)
 
     def __str__(self):
@@ -71,7 +72,7 @@ class Project(models.Model):
 # description stores longer text about the experience.
 # category stores one value from EXPERIENCE_CHOICES and defaults to full-time.
 # thumbnail stores an optional image URL.
-# started_at records when the row is created.
+# started_at is when the experience began; it defaults to the creation time.
 # ended_at may be left empty for an ongoing experience.
 # __str__() gives each object a readable string representation.
 # is_ongoing returns True when ended_at is empty.

@@ -2,6 +2,7 @@ import uuid
 
 from django.contrib.auth.models import Group, User
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
@@ -132,6 +133,33 @@ class ExperienceAPITest(APITestCase):
         self.assertEqual(self.client.delete(self.detail_url).status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Experience.objects.filter(pk=self.experience.pk).exists())
 
+    # ---- start date ----
+
+    def test_owner_can_set_start_date(self):
+        self.client.force_authenticate(user=self.owner)
+        payload = {**self.payload, "started_at": "2024-01-15T00:00:00Z", "ended_at": "2024-06-30T00:00:00Z"}
+        response = self.client.post(self.list_url, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["started_at"], "2024-01-15T00:00:00Z")
+        created = Experience.objects.get(pk=response.data["id"])
+        self.assertEqual(created.started_at.date().isoformat(), "2024-01-15")
+
+    def test_start_date_defaults_to_now(self):
+        self.client.force_authenticate(user=self.owner)
+        before = timezone.now()
+        response = self.client.post(self.list_url, self.payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        created = Experience.objects.get(pk=response.data["id"])
+        self.assertTrue(before <= created.started_at <= timezone.now())
+
+    def test_update_without_start_date_keeps_it(self):
+        original = self.experience.started_at
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.put(self.detail_url, self.payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.experience.refresh_from_db()
+        self.assertEqual(self.experience.started_at, original)
+
     # ---- token auth (mobile client) ----
 
     def test_owner_can_create_with_token(self):
@@ -169,6 +197,8 @@ class ExperienceAPITest(APITestCase):
             {**self.payload, "category": "astronaut"},
             {**self.payload, "experience_image_url": "not-a-url"},
             {**self.payload, "ended_at": "not-a-date"},
+            {**self.payload, "started_at": "not-a-date"},
+            {**self.payload, "started_at": None},
         ]
         for payload in bad_payloads:
             response = self.client.post(self.list_url, payload, format="json")

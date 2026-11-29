@@ -54,7 +54,7 @@ class ExperienceSerializer(serializers.ModelSerializer):
             "experience_image_url", "started_at", "is_ongoing", "ended_at",
             "star_count", "is_starred", "starred_by_names",
         ]
-        read_only_fields = ["id", "started_at", "is_ongoing"]
+        read_only_fields = ["id", "is_ongoing"]
 
     def validate_title(self, value):
         value = strip_tags(value).strip()
