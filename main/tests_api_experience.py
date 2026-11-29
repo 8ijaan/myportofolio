@@ -72,10 +72,11 @@ class ExperienceAPITest(APITestCase):
     # ---- visitors and regular users cannot write ----
 
     def test_visitor_cannot_write(self):
-        self.assertEqual(self.client.post(self.list_url, self.payload, format="json").status_code, 403)
-        self.assertEqual(self.client.put(self.detail_url, self.payload, format="json").status_code, 403)
-        self.assertEqual(self.client.patch(self.detail_url, {"title": "Hacked"}, format="json").status_code, 403)
-        self.assertEqual(self.client.delete(self.detail_url).status_code, 403)
+        # Tamu belum terautentikasi, jadi 401 (bukan 403).
+        self.assertEqual(self.client.post(self.list_url, self.payload, format="json").status_code, 401)
+        self.assertEqual(self.client.put(self.detail_url, self.payload, format="json").status_code, 401)
+        self.assertEqual(self.client.patch(self.detail_url, {"title": "Hacked"}, format="json").status_code, 401)
+        self.assertEqual(self.client.delete(self.detail_url).status_code, 401)
         self.assert_unchanged()
 
     def test_regular_user_cannot_write(self):
@@ -130,6 +131,22 @@ class ExperienceAPITest(APITestCase):
         self.assertEqual(self.experience.title, "Lead TA")
         self.assertEqual(self.client.delete(self.detail_url).status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Experience.objects.filter(pk=self.experience.pk).exists())
+
+    # ---- token auth (mobile client) ----
+
+    def test_owner_can_create_with_token(self):
+        credentials = {"username": "owner", "password": "test-password"}
+        token = self.client.post(reverse("api:api_token_auth"), credentials, format="json").data["token"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        response = self.client.post(self.list_url, self.payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Experience.objects.count(), 2)
+
+    def test_invalid_token_returns_401_and_saves_nothing(self):
+        self.client.credentials(HTTP_AUTHORIZATION="Token invalid-token")
+        response = self.client.post(self.list_url, self.payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assert_unchanged()
 
     # ---- validation ----
 
